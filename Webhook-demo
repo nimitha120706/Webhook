@@ -1,63 +1,80 @@
-pipeline { agent any
+pipeline {
+    agent any
 
-tools {
-    maven 'Maven3'
-    jdk 'JDK25'
-}
+    tools {
+        maven 'Maven3'
+        jdk 'JDK25'
+    }
 
-stages {
+    stages {
 
-    stage('Checkout') {
-        steps {
-            git branch: 'main',
-                url: 'https://github.com/Naveen04jan/ven.git',
-                credentialsId: 'github-token'
+        // Stage 1: Checkout source code
+        stage('Checkout') {
+            steps {
+                slackSend(
+                    channel: 'C0CV630KR5E',
+                    color: '#439FE0',
+                    message: "🚀 *STARTED:* Job `${env.JOB_NAME}` [#${env.BUILD_NUMBER}] has started.\n<${env.BUILD_URL}|View Build>"
+                )
+
+                git branch: 'main',
+                    url: 'https://github.com/Naveen04jan/ven.git',
+                    credentialsId: 'Github-Token'
+
+                echo 'Source code downloaded successfully'
+            }
+        }
+
+        // Stage 2: Build the application
+        stage('Build') {
+            steps {
+                bat 'mvn clean compile'
+            }
+        }
+
+        // Stage 3: Execute test cases
+        stage('Test') {
+            steps {
+                bat 'mvn test'
+            }
+        }
+
+        // Stage 4: Package the application
+        stage('Package') {
+            steps {
+                bat 'mvn package'
+            }
+        }
+
+        // Stage 5: Run the application
+        stage('Run Application') {
+            steps {
+                bat 'mvn exec:java -Dexec.mainClass="com.example.app.App"'
+            }
         }
     }
 
-    stage('Build') {
-        steps {
-            bat 'mvn clean compile'
+    post {
+        success {
+            slackSend(
+                channel: 'C0CV630KR5E',
+                color: 'good',
+                message: "✅ *SUCCESS:* Job `${env.JOB_NAME}` [#${env.BUILD_NUMBER}] built and ran successfully.\n<${env.BUILD_URL}|View Build>"
+            )
+        }
+        failure {
+            slackSend(
+                channel: 'C0CV630KR5E',
+                color: 'danger',
+                message: "❌ *FAILURE:* Job `${env.JOB_NAME}` [#${env.BUILD_NUMBER}] failed.\n<${env.BUILD_URL}console|View Console Logs>"
+            )
+        }
+        unstable {
+            slackSend(
+                channel: 'C0CV630KR5E',
+                color: 'warning',
+                message: "⚠️ *UNSTABLE:* Job `${env.JOB_NAME}` [#${env.BUILD_NUMBER}] finished with test warnings or failures.\n<${env.BUILD_URL}|View Build>"
+            )
         }
     }
-
-    stage('Test') {
-        steps {
-            bat 'mvn test'
-        }
-    }
-
-    stage('Package') {
-        steps {
-            bat 'mvn package'
-        }
-    }
-
-    stage('Run Application') {
-        steps {
-            bat 'mvn exec:java -Dexec.mainClass="com.example.app.App"'
-        }
-    }
-}
-
-post {
-
-    success {
-        emailext(
-            subject: "SUCCESS: ${JOB_NAME} #${BUILD_NUMBER}",
-            body: "Build succeeded!\nCheck: ${BUILD_URL}",
-            to: "vvce24cse0451@vvce.ac.in"
-        )
-    }
-
-    failure {
-        emailext(
-            subject: "FAILED: ${JOB_NAME} #${BUILD_NUMBER}",
-            body: "Build failed!\nCheck: ${BUILD_URL}",
-            to: "vvce24cse0451@vvce.ac.in"
-        )
-    }
-}
-
-
 }
